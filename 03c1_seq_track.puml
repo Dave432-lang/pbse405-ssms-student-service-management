@@ -1,0 +1,81 @@
+@startuml 03c1_seq_track
+skinparam shadowing false
+skinparam dpi 200
+skinparam defaultFontName Carlito
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam ArrowFontColor #1B2430
+skinparam ArrowFontSize 11
+skinparam roundCorner 8
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #EEF2F7
+skinparam ActorFontStyle bold
+skinparam UsecaseBorderColor #1F3A5F
+skinparam UsecaseBackgroundColor #EEF2F7
+skinparam UsecaseFontSize 12
+skinparam RectangleBorderColor #1F3A5F
+skinparam RectangleBackgroundColor #FFFFFF
+skinparam ClassBorderColor #1F3A5F
+skinparam ClassBackgroundColor #FFFFFF
+skinparam ClassHeaderBackgroundColor #DCE6F2
+skinparam ClassAttributeFontSize 11
+skinparam ParticipantBorderColor #1F3A5F
+skinparam ParticipantBackgroundColor #EEF2F7
+skinparam SequenceLifeLineBorderColor #8A97A8
+skinparam SequenceGroupBorderColor #1F3A5F
+skinparam SequenceGroupBackgroundColor #F7F9FC
+skinparam ActivityBorderColor #1F3A5F
+skinparam ActivityBackgroundColor #EEF2F7
+skinparam ActivityDiamondBorderColor #C8962E
+skinparam ActivityDiamondBackgroundColor #FFF4DC
+skinparam SwimlaneBorderColor #8A97A8
+skinparam NoteBackgroundColor #FFF4DC
+skinparam NoteBorderColor #C8962E
+skinparam EntityBorderColor #1F3A5F
+skinparam EntityBackgroundColor #FFFFFF
+
+title Figure 11.3 SD-03: Student signs in and tracks a service request (part 1 of 2)
+skinparam sequenceMessageAlign left
+skinparam ParticipantPadding 6
+skinparam maxMessageSize 150
+skinparam SequenceDividerBackgroundColor #EEF2F7
+skinparam SequenceDelayFontSize 11
+autonumber "<b>00"
+actor Student
+participant "Web\nPages" as UI <<boundary>>
+participant "Request\nController" as RC <<controller>>
+participant "Auth\nService" as AUTH
+participant "Request\nService" as RS
+database "Repository /\nPostgreSQL" as REPO
+participant "Audit\nService" as AUD
+
+== Sign in ==
+Student -> UI ++ : enter username and password
+UI -> RC ++ : POST /signin
+RC -> AUTH ++ : authenticate(username, password)
+AUTH -> REPO ++ : findUser(username)
+REPO --> AUTH -- : user row
+alt account locked or deactivated
+  AUTH -> AUD : record(SIGNIN_BLOCKED)
+  AUTH --> RC : AccountLocked
+  RC --> UI : message
+  UI --> Student : "Account locked. Try later."
+else password does not match
+  AUTH -> REPO : failed_logins + 1 (lock at 5)
+  AUTH -> AUD : record(SIGNIN_FAILED)
+  AUTH --> RC : InvalidCredentials
+  RC --> UI : message
+  UI --> Student : "Username or password is incorrect"
+else credentials valid
+  AUTH -> REPO : reset failed_logins, set last_login_at
+  AUTH -> AUD : record(SIGNIN_OK)
+  AUTH --> RC : session(sessionId, STUDENT)
+  RC --> UI : redirect to "My requests"
+  UI --> Student : request list page
+end
+deactivate AUTH
+deactivate RC
+deactivate UI
+
+
+@enduml

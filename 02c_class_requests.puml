@@ -1,0 +1,138 @@
+@startuml 02c_class_requests
+skinparam shadowing false
+skinparam dpi 200
+skinparam defaultFontName Carlito
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam ArrowFontColor #1B2430
+skinparam ArrowFontSize 11
+skinparam roundCorner 8
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #EEF2F7
+skinparam ActorFontStyle bold
+skinparam UsecaseBorderColor #1F3A5F
+skinparam UsecaseBackgroundColor #EEF2F7
+skinparam UsecaseFontSize 12
+skinparam RectangleBorderColor #1F3A5F
+skinparam RectangleBackgroundColor #FFFFFF
+skinparam ClassBorderColor #1F3A5F
+skinparam ClassBackgroundColor #FFFFFF
+skinparam ClassHeaderBackgroundColor #DCE6F2
+skinparam ClassAttributeFontSize 11
+skinparam ParticipantBorderColor #1F3A5F
+skinparam ParticipantBackgroundColor #EEF2F7
+skinparam SequenceLifeLineBorderColor #8A97A8
+skinparam SequenceGroupBorderColor #1F3A5F
+skinparam SequenceGroupBackgroundColor #F7F9FC
+skinparam ActivityBorderColor #1F3A5F
+skinparam ActivityBackgroundColor #EEF2F7
+skinparam ActivityDiamondBorderColor #C8962E
+skinparam ActivityDiamondBackgroundColor #FFF4DC
+skinparam SwimlaneBorderColor #8A97A8
+skinparam NoteBackgroundColor #FFF4DC
+skinparam NoteBorderColor #C8962E
+skinparam EntityBorderColor #1F3A5F
+skinparam EntityBackgroundColor #FFFFFF
+
+skinparam linetype polyline
+skinparam nodesep 30
+skinparam ranksep 45
+hide empty members
+title Figure 10.3 Class diagram: requests, history, notifications and services
+class ServiceRequest {
+  - requestId : long
+  - referenceNo : String
+  - subject : String
+  - description : String
+  - submittedAt : DateTime
+  - resolvedAt : DateTime
+  - closedAt : DateTime
+  - resolutionNote : String
+  + addAttachment(a : Attachment) : void
+  + changeStatus(s : RequestStatus, by : User, comment : String) : void
+  + assignTo(o : DepartmentalOfficer, by : User) : void
+  + isOverdue() : boolean
+  + getHistory() : List<StatusHistory>
+}
+class RequestStatus {
+  - statusId : int
+  - statusName : String
+  - isFinal : boolean
+  - sortOrder : int
+  + canMoveTo(next : RequestStatus) : boolean
+}
+class StatusHistory {
+  - historyId : long
+  - changedAt : DateTime
+  - comment : String
+  - isPublic : boolean
+}
+class RequestAssignment {
+  - assignmentId : long
+  - assignedAt : DateTime
+  - unassignedAt : DateTime
+  - reason : String
+  + isCurrent() : boolean
+}
+class Attachment {
+  - attachmentId : long
+  - fileName : String
+  - storedName : String
+  - mimeType : String
+  - sizeBytes : long
+  - checksum : String
+  - uploadedAt : DateTime
+  + validate() : boolean
+}
+class Notification {
+  - notificationId : long
+  - channel : String
+  - message : String
+  - isRead : boolean
+  - createdAt : DateTime
+  - sentAt : DateTime
+  + markRead() : void
+}
+class AuditLog {
+  - logId : long
+  - action : String
+  - entityType : String
+  - entityId : long
+  - detail : String
+  - ipAddress : String
+  - createdAt : DateTime
+}
+class NotificationService <<service>> {
+  + notify(user : User, request : ServiceRequest, message : String) : Notification
+}
+class AuditService <<service>> {
+  + record(actor : User, action : String, entityType : String, entityId : long) : AuditLog
+}
+class ReferenceNumberGenerator <<service>> {
+  + nextReference(year : int) : String
+}
+abstract class User
+class Student
+class DepartmentalOfficer
+class ServiceCategory
+User <|-- Student
+Student "1" --> "0..*" ServiceRequest : submits
+ServiceRequest "0..*" --> "1" RequestStatus : currentStatus
+ServiceRequest "1" *-- "0..*" Attachment : has
+ServiceRequest "1" *-- "1..*" StatusHistory : records
+ServiceRequest "1" *-- "0..*" RequestAssignment : assigned through
+StatusHistory "0..*" --> "1" RequestStatus : toStatus
+StatusHistory "0..*" --> "1" User : changedBy
+RequestAssignment "0..*" --> "1" DepartmentalOfficer : assignedTo
+RequestAssignment "0..*" --> "1" User : assignedBy
+Notification "0..*" --> "1" User : recipient
+Notification "0..*" --> "0..1" ServiceRequest : about
+AuditLog "0..*" --> "0..1" User : actor
+ServiceRequest ..> ReferenceNumberGenerator : uses
+ServiceRequest ..> NotificationService : uses
+ServiceRequest ..> AuditService : uses
+NotificationService ..> Notification : creates
+AuditService ..> AuditLog : creates
+ServiceCategory "1" <-- "0..*" ServiceRequest : classified as
+
+@enduml

@@ -1,0 +1,86 @@
+@startuml 03b2_seq_process
+skinparam shadowing false
+skinparam dpi 200
+skinparam defaultFontName Carlito
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam ArrowFontColor #1B2430
+skinparam ArrowFontSize 11
+skinparam roundCorner 8
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #EEF2F7
+skinparam ActorFontStyle bold
+skinparam UsecaseBorderColor #1F3A5F
+skinparam UsecaseBackgroundColor #EEF2F7
+skinparam UsecaseFontSize 12
+skinparam RectangleBorderColor #1F3A5F
+skinparam RectangleBackgroundColor #FFFFFF
+skinparam ClassBorderColor #1F3A5F
+skinparam ClassBackgroundColor #FFFFFF
+skinparam ClassHeaderBackgroundColor #DCE6F2
+skinparam ClassAttributeFontSize 11
+skinparam ParticipantBorderColor #1F3A5F
+skinparam ParticipantBackgroundColor #EEF2F7
+skinparam SequenceLifeLineBorderColor #8A97A8
+skinparam SequenceGroupBorderColor #1F3A5F
+skinparam SequenceGroupBackgroundColor #F7F9FC
+skinparam ActivityBorderColor #1F3A5F
+skinparam ActivityBackgroundColor #EEF2F7
+skinparam ActivityDiamondBorderColor #C8962E
+skinparam ActivityDiamondBackgroundColor #FFF4DC
+skinparam SwimlaneBorderColor #8A97A8
+skinparam NoteBackgroundColor #FFF4DC
+skinparam NoteBorderColor #C8962E
+skinparam EntityBorderColor #1F3A5F
+skinparam EntityBackgroundColor #FFFFFF
+
+title Figure 11.2 SD-02: Departmental officer processes and resolves a request (part 2 of 2)
+skinparam sequenceMessageAlign left
+skinparam ParticipantPadding 6
+skinparam maxMessageSize 150
+skinparam SequenceDividerBackgroundColor #EEF2F7
+skinparam SequenceDelayFontSize 11
+autonumber "<b>00"
+actor "Departmental\nOfficer" as Officer
+participant "Request\nDetail Page" as UI <<boundary>>
+participant "Request\nController" as RC <<controller>>
+participant "Authorisation\nService" as AZ
+participant "Request\nService" as RS
+database "Repository /\nPostgreSQL" as REPO
+participant "Notification\nService" as NS
+participant "Audit\nService" as AUD
+
+== Resolve the request ==
+Officer -> UI ++ : enter resolution note, choose "Resolve"
+UI -> RC ++ : POST /staff/requests/{id}/resolve
+RC -> RS ++ : resolveRequest(id, note)
+RS -> RS : check note and status = In progress
+alt note shorter than 10 characters or wrong status
+  RS --> RC : ValidationError
+  RC --> UI : form with error
+  UI --> Officer : "Enter a resolution note"
+else valid
+  RS -> REPO ++ : saveResolution()
+  alt database error
+    REPO --> RS : PersistenceError (rolled back)
+    RS --> RC : ResolutionFailed
+    RC --> UI : error page
+    UI --> Officer : "Not saved. Try again."
+  else saved
+    REPO --> RS : ok
+    RS -> NS : notify(student, "Resolved")
+    RS -> AUD : record(REQUEST_RESOLVED)
+    RS --> RC : resolvedRequest
+    RC --> UI : confirmation
+    UI --> Officer : status Resolved
+  end
+deactivate REPO
+deactivate RS
+deactivate RC
+deactivate UI
+end
+deactivate RS
+deactivate RC
+deactivate UI
+
+@enduml

@@ -1,0 +1,94 @@
+@startuml 04a_activity_submit
+skinparam shadowing false
+skinparam dpi 200
+skinparam defaultFontName Carlito
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam ArrowFontColor #1B2430
+skinparam ArrowFontSize 11
+skinparam roundCorner 8
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #EEF2F7
+skinparam ActorFontStyle bold
+skinparam UsecaseBorderColor #1F3A5F
+skinparam UsecaseBackgroundColor #EEF2F7
+skinparam UsecaseFontSize 12
+skinparam RectangleBorderColor #1F3A5F
+skinparam RectangleBackgroundColor #FFFFFF
+skinparam ClassBorderColor #1F3A5F
+skinparam ClassBackgroundColor #FFFFFF
+skinparam ClassHeaderBackgroundColor #DCE6F2
+skinparam ClassAttributeFontSize 11
+skinparam ParticipantBorderColor #1F3A5F
+skinparam ParticipantBackgroundColor #EEF2F7
+skinparam SequenceLifeLineBorderColor #8A97A8
+skinparam SequenceGroupBorderColor #1F3A5F
+skinparam SequenceGroupBackgroundColor #F7F9FC
+skinparam ActivityBorderColor #1F3A5F
+skinparam ActivityBackgroundColor #EEF2F7
+skinparam ActivityDiamondBorderColor #C8962E
+skinparam ActivityDiamondBackgroundColor #FFF4DC
+skinparam SwimlaneBorderColor #8A97A8
+skinparam NoteBackgroundColor #FFF4DC
+skinparam NoteBorderColor #C8962E
+skinparam EntityBorderColor #1F3A5F
+skinparam EntityBackgroundColor #FFFFFF
+
+title Figure 12.1 AD-01: Service request submission and processing
+skinparam ConditionEndStyle hline
+|Student|
+start
+repeat :Enter username and password;
+  |System|
+  :Check credentials, lock status\nand activation;
+  backward:Show sign-in error\nand count failed attempt;
+repeat while (Credentials valid?) is ([no: fewer than 5 failures]) not ([yes])
+|Student|
+repeat :Choose category, enter subject\nand description, attach file (optional);
+  |System|
+  :Validate fields, file type and size;
+  backward:Show field errors;
+repeat while (Input valid?) is ([invalid]) not ([valid])
+|System|
+:Generate reference number\nSSMS-YYYY-NNNN;
+:Save request, status = New,\nfirst history entry (one transaction);
+:Create notification "Request received";
+:Write audit entry REQUEST_SUBMITTED;
+:Place request in department queue;
+|Departmental officer|
+:Open request from queue\n(claim it or receive assignment);
+|System|
+:Set status = Assigned and notify student;
+|Departmental officer|
+:Review details and attachments;
+:Set status = In progress;
+if (Student information needed?) then ([yes])
+  |System|
+  :Set status = Awaiting student\nand notify student;
+  |Student|
+  :Provide the missing information;
+  |System|
+  :Set status = In progress;
+  |Departmental officer|
+else ([no])
+endif
+:Enter resolution note and select Resolve;
+|System|
+if (Note has 10 or more characters\nand status = In progress?) then ([yes])
+  :Set status = Resolved, store resolved_at;
+  :Notify student and write audit entry;
+else ([no])
+  :Reject action and show message;
+  |Departmental officer|
+  :Correct the note;
+  |System|
+  :Set status = Resolved, store resolved_at;
+  :Notify student and write audit entry;
+endif
+|Student|
+:View outcome and resolution note;
+|System|
+:Set status = Closed after student confirms\nor 7 days without response;
+stop
+
+@enduml

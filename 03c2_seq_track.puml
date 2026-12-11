@@ -1,0 +1,94 @@
+@startuml 03c2_seq_track
+skinparam shadowing false
+skinparam dpi 200
+skinparam defaultFontName Carlito
+skinparam defaultFontSize 12
+skinparam ArrowColor #1F3A5F
+skinparam ArrowFontColor #1B2430
+skinparam ArrowFontSize 11
+skinparam roundCorner 8
+skinparam ActorBorderColor #1F3A5F
+skinparam ActorBackgroundColor #EEF2F7
+skinparam ActorFontStyle bold
+skinparam UsecaseBorderColor #1F3A5F
+skinparam UsecaseBackgroundColor #EEF2F7
+skinparam UsecaseFontSize 12
+skinparam RectangleBorderColor #1F3A5F
+skinparam RectangleBackgroundColor #FFFFFF
+skinparam ClassBorderColor #1F3A5F
+skinparam ClassBackgroundColor #FFFFFF
+skinparam ClassHeaderBackgroundColor #DCE6F2
+skinparam ClassAttributeFontSize 11
+skinparam ParticipantBorderColor #1F3A5F
+skinparam ParticipantBackgroundColor #EEF2F7
+skinparam SequenceLifeLineBorderColor #8A97A8
+skinparam SequenceGroupBorderColor #1F3A5F
+skinparam SequenceGroupBackgroundColor #F7F9FC
+skinparam ActivityBorderColor #1F3A5F
+skinparam ActivityBackgroundColor #EEF2F7
+skinparam ActivityDiamondBorderColor #C8962E
+skinparam ActivityDiamondBackgroundColor #FFF4DC
+skinparam SwimlaneBorderColor #8A97A8
+skinparam NoteBackgroundColor #FFF4DC
+skinparam NoteBorderColor #C8962E
+skinparam EntityBorderColor #1F3A5F
+skinparam EntityBackgroundColor #FFFFFF
+
+title Figure 11.3 SD-03: Student signs in and tracks a service request (part 2 of 2)
+skinparam sequenceMessageAlign left
+skinparam ParticipantPadding 6
+skinparam maxMessageSize 150
+skinparam SequenceDividerBackgroundColor #EEF2F7
+skinparam SequenceDelayFontSize 11
+autonumber "<b>00"
+actor Student
+participant "Web\nPages" as UI <<boundary>>
+participant "Request\nController" as RC <<controller>>
+participant "Auth\nService" as AUTH
+participant "Request\nService" as RS
+database "Repository /\nPostgreSQL" as REPO
+participant "Audit\nService" as AUD
+
+== View my requests ==
+Student -> UI ++ : open "My requests"
+UI -> RC ++ : GET /requests
+RC -> AUTH ++ : verifySession(STUDENT)
+alt session expired (30 minutes idle)
+  AUTH --> RC : SessionExpired
+  RC --> UI : redirect to sign-in
+  UI --> Student : sign-in page
+else session valid
+  AUTH --> RC : currentUser
+  RC -> RS ++ : listRequestsForStudent(studentId)
+  RS -> REPO ++ : findByStudent(studentId)
+  REPO --> RS -- : requests
+  RS --> RC -- : requests
+  RC --> UI : list data
+  UI --> Student : own requests and status
+end
+deactivate AUTH
+deactivate RC
+deactivate UI
+
+== Open one request ==
+Student -> UI ++ : select reference SSMS-2026-0001
+UI -> RC ++ : GET /requests/{referenceNo}
+RC -> RS ++ : getRequestForStudent(referenceNo, studentId)
+RS -> REPO ++ : findByReferenceAndStudent(...)
+alt no row (wrong reference or another student's request)
+  REPO --> RS : none
+  RS --> RC : NotFound
+  RC --> UI : 404 page
+  UI --> Student : "Request not found"
+else row found
+  REPO --> RS : request, public history, attachments
+  RS --> RC : requestDetail
+  RC --> UI : detail data
+  UI --> Student : status, public comments, resolution note
+end
+deactivate REPO
+deactivate RS
+deactivate RC
+deactivate UI
+
+@enduml
